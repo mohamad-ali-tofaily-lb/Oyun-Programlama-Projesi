@@ -67,5 +67,5 @@
         "*.sln": "*.csproj",
         "*.slnx": "*.csproj"
     },
-    "dotnet.defaultSolution": "Oyun-Programlama-Projesi.slnx"
+    "dotnet.defaultSolution": "Oyun Programlama Projesi.slnx"
 }

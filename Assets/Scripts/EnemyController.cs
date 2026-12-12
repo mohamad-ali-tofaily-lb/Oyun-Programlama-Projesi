@@ -7,8 +7,13 @@ public class EnemyController : MonoBehaviour
     public ParticleSystem muzzleFlash;
     public AudioSource gunAudio;
     
+    [Header("Healing Audio")]
+    public AudioSource healAudio; // Drag a new AudioSource here
+    public AudioClip healSound;   // Drag your heal sound here
+
     private NavMeshAgent agent;
     private Animator animator;
+    private EnemyHealth health;
 
     public float enemySpeed = 9f; 
 
@@ -16,6 +21,7 @@ public class EnemyController : MonoBehaviour
     {
         agent = GetComponent<NavMeshAgent>();
         animator = GetComponent<Animator>();
+        health = GetComponent<EnemyHealth>();
         agent.speed = enemySpeed; 
     }
 
@@ -40,6 +46,19 @@ public class EnemyController : MonoBehaviour
         animator.SetFloat("Speed", agent.velocity.magnitude);
     }
 
+    public void Heal()
+    {
+        StopMoving();
+        
+        // Only play sound if the heal was actually successful
+        bool wasSuccessful = health.Heal(30f);
+        
+        if (wasSuccessful && healAudio != null && healSound != null)
+        {
+            healAudio.PlayOneShot(healSound);
+        }
+    }
+
     public void Shoot()
     {
         StopMoving();
@@ -61,6 +80,7 @@ public class EnemyController : MonoBehaviour
             if (playerHealth != null)
             {
                 playerHealth.TakeDamage(10f);
+                GetComponent<EnemyAI>().ReceiveReward(10f); 
             }
         }
     }

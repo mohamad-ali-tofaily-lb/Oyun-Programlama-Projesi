@@ -2,15 +2,15 @@ using UnityEngine;
 
 public class NeuralNetwork
 {
-    public int inputNodes = 3;
-    public int hiddenNodes = 5;
-    public int outputNodes = 3; // 0: Shoot, 1: Move, 2: Dodge
+    // 4 Inputs: Distance, Health, Bias, Gadgets Left
+    public int inputNodes = 4; 
+    public int hiddenNodes = 6; // Increased hidden nodes slightly to handle the complexity
+    public int outputNodes = 4; // 0: Shoot, 1: Move, 2: Dodge, 3: Heal
 
     public float[,] weightsInputHidden;
     public float[,] weightsHiddenOutput;
     public float learningRate = 0.1f;
 
-    // NEW: Setup function instead of a constructor (fixes the Random error)
     public void Initialize()
     {
         weightsInputHidden = new float[inputNodes, hiddenNodes];
@@ -51,7 +51,7 @@ public class NeuralNetwork
         return outputs;
     }
 
-    public void Learn(float[] inputs, int chosenAction, float reward)
+        public void Learn(float[] inputs, int chosenAction, float reward)
     {
         float[] hidden = new float[hiddenNodes];
         for (int j = 0; j < hiddenNodes; j++)
@@ -64,7 +64,8 @@ public class NeuralNetwork
 
         for (int j = 0; j < hiddenNodes; j++)
         {
-            float update = learningRate * reward * inputs[0] * hidden[j]; 
+            // FIXED: Removed inputs[0] so distance doesn't explode the weights
+            float update = learningRate * reward * hidden[j]; 
             weightsHiddenOutput[j, chosenAction] += update;
             weightsHiddenOutput[j, chosenAction] = Mathf.Clamp(weightsHiddenOutput[j, chosenAction], -5f, 5f);
         }

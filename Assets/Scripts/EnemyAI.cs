@@ -10,6 +10,9 @@ public class EnemyAI : MonoBehaviour
 
     [Header("AI Settings")]
     public float decisionInterval = 1.5f; 
+    [Range(0f, 1f)]
+    public float explorationRate = 0.15f; // 15% chance to try a random action
+
     private float nextDecisionTime;
     private int lastAction = -1;
 
@@ -19,9 +22,8 @@ public class EnemyAI : MonoBehaviour
         health = GetComponent<EnemyHealth>();
         
         brain = new NeuralNetwork();
-        brain.Initialize(); // FIX: Initialize the brain properly here
+        brain.Initialize(); 
 
-        // Check if we chose Pre-Trained in the Main Menu
         if (PlayerPrefs.GetInt("UsePreTrainedAI", 0) == 1)
         {
             LoadBrain(); 
@@ -38,7 +40,6 @@ public class EnemyAI : MonoBehaviour
     {
         if (player == null) return;
 
-        // Press K to save the brain while testing
         if (Input.GetKeyDown(KeyCode.K)) SaveBrain();
 
         if (Time.time >= nextDecisionTime)
@@ -52,19 +53,30 @@ public class EnemyAI : MonoBehaviour
     {
         float distance = Vector3.Distance(transform.position, player.position) / 50f; 
         float myHealth = health.currentHealth / 100f;
+        float gadgetsLeft = (float)health.currentHealingGadgets / (float)health.maxHealingGadgets; // Normalized 0 to 1
         
-        float[] inputs = new float[] { distance, myHealth, 1f }; 
+        // 4 INPUTS NOW
+        float[] inputs = new float[] { distance, myHealth, 1f, gadgetsLeft }; 
 
         float[] outputs = brain.ForwardPass(inputs);
-
         int bestAction = 0;
-        float highestScore = outputs[0];
-        for (int i = 1; i < outputs.Length; i++)
+
+        // EXPLORATION MECHANISM
+        if (Random.value < explorationRate)
         {
-            if (outputs[i] > highestScore)
+            bestAction = Random.Range(0, 4);
+            Debug.Log("<color=orange>AI Exploring: Random Action " + bestAction + "</color>");
+        }
+        else
+        {
+            float highestScore = outputs[0];
+            for (int i = 1; i < outputs.Length; i++)
             {
-                highestScore = outputs[i];
-                bestAction = i;
+                if (outputs[i] > highestScore)
+                {
+                    highestScore = outputs[i];
+                    bestAction = i;
+                }
             }
         }
 
@@ -75,9 +87,10 @@ public class EnemyAI : MonoBehaviour
             case 0: controller.Shoot(); break;
             case 1: controller.MoveToPlayer(); break;
             case 2: controller.Dodge(); break;
+            case 3: controller.Heal(); break;
         }
 
-        brain.Learn(inputs, lastAction, -0.1f); // Small penalty for existing
+        brain.Learn(inputs, lastAction, -0.1f); 
     }
 
     public void ReceiveReward(float reward)
@@ -86,7 +99,9 @@ public class EnemyAI : MonoBehaviour
         {
             float distance = Vector3.Distance(transform.position, player.position) / 50f;
             float myHealth = health.currentHealth / 100f;
-            float[] inputs = new float[] { distance, myHealth, 1f };
+            float gadgetsLeft = (float)health.currentHealingGadgets / (float)health.maxHealingGadgets;
+            
+            float[] inputs = new float[] { distance, myHealth, 1f, gadgetsLeft };
             brain.Learn(inputs, lastAction, reward);
         }
     }
@@ -95,23 +110,27 @@ public class EnemyAI : MonoBehaviour
     {
         float[] flatWeights = brain.FlattenWeights();
         string json = JsonUtility.ToJson(new FloatArrayWrapper(flatWeights));
-        File.WriteAllText(Application.dataPath + "/AIBrain.json", json);
-        Debug.Log("<color=green>AI Brain Saved to /AIBrain.json</color>");
+        
+        // Saves to a safe, writable folder on the player's PC (not inside the game files)
+        string path = Application.persistentDataPath + "/AIBrain_Local.json";
+        File.WriteAllText(path, json);
+        Debug.Log("<color=green>AI Brain Saved to " + path + "</color>");
     }
     
     void LoadBrain()
     {
-        string path = Application.dataPath + "/AIBrain.json";
-        if (File.Exists(path))
+        // LOAD FROM RESOURCES FOLDER (Read-only, bundled with the game)
+        TextAsset jsonFile = Resources.Load<TextAsset>("AIBrain");
+        
+        if (jsonFile != null)
         {
-            string json = File.ReadAllText(path);
-            FloatArrayWrapper wrapper = JsonUtility.FromJson<FloatArrayWrapper>(json);
+            FloatArrayWrapper wrapper = JsonUtility.FromJson<FloatArrayWrapper>(jsonFile.text);
             brain.LoadWeights(wrapper.values);
-            Debug.Log("<color=green>AI Starting Pre-Trained from JSON</color>");
+            Debug.Log("<color=green>AI Starting Pre-Trained from Resources</color>");
         }
         else
         {
-            Debug.Log("<color=yellow>No JSON file found. Starting Untrained.</color>");
+            Debug.Log("<color=yellow>No AIBrain found in Resources. Starting Untrained.</color>");
         }
     }
 

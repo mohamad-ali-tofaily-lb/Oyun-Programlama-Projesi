@@ -6,6 +6,14 @@ public class PauseMenu : MonoBehaviour
     public GameObject pauseMenuUI;
     public static bool GameIsPaused = false;
 
+    void Awake()
+    {
+        // Force the game to be unpaused and running at normal speed every time the scene loads
+        Time.timeScale = 1f;
+        GameIsPaused = false;
+        pauseMenuUI.SetActive(false);
+    }
+
     void Update()
     {
         // Press Escape to pause/unpause
